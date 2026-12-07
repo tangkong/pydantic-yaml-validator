@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: python -m pip install pydantic pyyaml
+      - run: npm ci
+      - run: npm run compile
+      - name: Worker
+        run: python -I test/test_worker.py
+      - name: CLI checker
+        run: python -I test/test_check.py
+      - name: Worker client (Node)
+        run: node test/client.test.js
+      - name: Environment and pixi activation (stub pixi)
+        run: node test/env.test.js
+      - name: Extension wiring (fake vscode API)
+        run: node test/extension.smoke.js
+
+  package:
+    name: Package .vsix
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: "*.vsix"
+          if-no-files-found: error

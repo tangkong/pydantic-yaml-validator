@@ -1,0 +1,6 @@
+run-name: baseline
+epochs: 10
+batch_size: 64
+optimizer: {name: adam, lr: 0.001}
+surrogate: {kind: mlp, hidden: [64, 128]}
+inputs: [x, y]

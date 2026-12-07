@@ -1,0 +1,107 @@
+# Push a tag like v1.2.0 (matching "version" in package.json) to release:
+#   1. build: run the tests and package the .vsix once
+#   2. marketplace: publish that .vsix to the Visual Studio Marketplace
+#   3. github-release: attach the same .vsix to a GitHub Release
+#
+# Publishing uses Marketplace Trusted Publishing (GitHub OIDC), so no token is
+# stored in this repo. The publisher's Trusted Publishing policy must name this
+# repository, the workflow file "release.yml" and the environment "marketplace".
+# See CONTRIBUTING.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      vsix: ${{ steps.package.outputs.vsix }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check the tag and package.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          publisher="$(node -p "require('./package.json').publisher")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match package.json version $version (expected v$version)"
+            exit 1
+          fi
+          if [ "$publisher" = "your-publisher" ]; then
+            echo "::error::package.json publisher is still the placeholder 'your-publisher'"
+            exit 1
+          fi
+
+      - run: python -m pip install pydantic pyyaml
+      - run: npm ci
+      - run: npm run compile
+      - run: npm test
+
+      - id: package
+        run: |
+          npm run package
+          vsix="$(ls *.vsix)"
+          echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: ${{ steps.package.outputs.vsix }}
+          if-no-files-found: error
+
+  marketplace:
+    needs: build
+    runs-on: ubuntu-latest
+    # Add required reviewers to this environment to gate each publish.
+    environment:
+      name: marketplace
+      url: https://marketplace.visualstudio.com/items?itemName=${{ steps.id.outputs.item }}
+    permissions:
+      contents: read
+      id-token: write   # GitHub OIDC token for Trusted Publishing
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci   # the locked @vscode/vsce
+      - uses: actions/download-artifact@v7
+        with:
+          name: vsix
+      - id: id
+        run: echo "item=$(node -p "const p=require('./package.json'); p.publisher+'.'+p.name")" >> "$GITHUB_OUTPUT"
+      - name: Publish to the Visual Studio Marketplace
+        env:
+          VSIX: ${{ needs.build.outputs.vsix }}
+        # --skip-duplicate makes re-running a partly failed release safe.
+        run: npx vsce publish --oidc --packagePath "$VSIX" --skip-duplicate
+
+  github-release:
+    needs: [build, marketplace]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: vsix
+      - name: Create GitHub Release with the .vsix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VSIX: ${{ needs.build.outputs.vsix }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$VSIX" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --generate-notes

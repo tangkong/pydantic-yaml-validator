@@ -1,0 +1,12 @@
+// VS Code settings are JSONC: comments and trailing commas are allowed
+{
+  "yaml.schemas": { "https://json.schemastore.org/github-workflow.json": ".github/workflows/*.yml" }, // a // inside a string
+  /* block comment */
+  "pydanticYaml.models": {
+    "mypkg.config:TrainConfig": ["configs/train/**/*.{yaml,yml}"],
+  },
+  "pydanticYaml.extraPaths": ["../"],
+  "pydanticYaml.env": {
+    "DATA_ROOT": "${workspaceFolder}/data",
+  },
+}
