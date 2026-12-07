@@ -1,0 +1,12 @@
+.github/**
+.vscode/**
+src/**
+test/**
+node_modules/**
+**/*.map
+tsconfig.json
+**/__pycache__/**
+python/pydantic_yaml_check.py
+.gitignore
+CONTRIBUTING.md
+*.vsix

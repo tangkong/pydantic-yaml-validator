@@ -1,0 +1,8 @@
+run-name: bad
+epochs: ten
+batch_size: 64
+optimizer:
+  name: adam
+  lr: -1
+surrogate: {kind: mlp, hidden: [64, 100]}
+inputs: [x]

@@ -1,0 +1,238 @@
+{
+  "name": "pydantic-yaml-validator",
+  "displayName": "Pydantic YAML Validator",
+  "description": "Validate YAML files against a Pydantic model in your own Python environment, including field and model validators.",
+  "version": "1.0.0",
+  "icon": "images/icon.png",
+  "publisher": "your-publisher",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters"
+  ],
+  "keywords": [
+    "pydantic",
+    "yaml",
+    "validation",
+    "schema"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:yaml"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Validation imports and runs Python code from the workspace."
+    }
+  },
+  "contributes": {
+    "semanticTokenTypes": [
+      {
+        "id": "pydanticString",
+        "superType": "string",
+        "description": "YAML value of a field the model declares as a string (str, Path, datetime, ...)."
+      },
+      {
+        "id": "pydanticInteger",
+        "superType": "number",
+        "description": "YAML value of a field the model declares as an int."
+      },
+      {
+        "id": "pydanticFloat",
+        "superType": "number",
+        "description": "YAML value of a field the model declares as a float."
+      },
+      {
+        "id": "pydanticBoolean",
+        "superType": "keyword",
+        "description": "YAML value of a field the model declares as a bool."
+      },
+      {
+        "id": "pydanticNull",
+        "superType": "keyword",
+        "description": "YAML null for a field the model declares as Optional / None."
+      },
+      {
+        "id": "pydanticEnum",
+        "superType": "enumMember",
+        "description": "YAML value of a field the model declares as an Enum or Literal."
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "yaml",
+        "scopes": {
+          "pydanticString": [
+            "string.unquoted.pydantic"
+          ],
+          "pydanticInteger": [
+            "constant.numeric.integer.pydantic"
+          ],
+          "pydanticFloat": [
+            "constant.numeric.float.pydantic"
+          ],
+          "pydanticBoolean": [
+            "constant.language.boolean.pydantic"
+          ],
+          "pydanticNull": [
+            "constant.language.null.pydantic"
+          ],
+          "pydanticEnum": [
+            "variable.other.enummember.pydantic"
+          ]
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "pydanticYaml.validate",
+        "title": "Validate Current File",
+        "category": "Pydantic YAML"
+      },
+      {
+        "command": "pydanticYaml.restart",
+        "title": "Restart Validator (reload models)",
+        "category": "Pydantic YAML"
+      },
+      {
+        "command": "pydanticYaml.showOutput",
+        "title": "Show Log",
+        "category": "Pydantic YAML"
+      }
+    ],
+    "configuration": {
+      "title": "Pydantic YAML",
+      "properties": {
+        "pydanticYaml.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Turn validation on or off."
+        },
+        "pydanticYaml.typeHighlighting": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Color each YAML value by the type its model field declares (string, integer, float, boolean, null, enum), so `version: 1` on a `str` field is colored as a string. Uses semantic highlighting; colors can be changed with `editor.semanticTokenColorCustomizations`."
+        },
+        "pydanticYaml.completion": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Suggest the model's fields as keys, and a field's allowed values (`Literal`, `Enum`, `bool`) after `key: `, in files bound to a model."
+        },
+        "pydanticYaml.models": {
+          "type": "object",
+          "default": {},
+          "scope": "resource",
+          "markdownDescription": "Map a model to the YAML files it validates. Keys are `package.module:ClassName`; values are a glob or a list of globs relative to the workspace folder. Example: `{\"mypkg.config:TrainConfig\": [\"configs/train/**/*.yaml\"]}`. A `# pydantic-model: package.module:ClassName` comment in the first 30 lines of a file overrides this.",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "pydanticYaml.pythonPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "Python interpreter to run validation with. Empty: use the interpreter selected in the Python extension, else `.pixi/envs/default` or `.venv` in the workspace, else `python3`. `${workspaceFolder}` is expanded."
+        },
+        "pydanticYaml.env": {
+          "type": "object",
+          "default": {},
+          "scope": "resource",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "markdownDescription": "Environment variables for the validation worker, applied after pixi activation. Values may use `${workspaceFolder}` and `${env:NAME}`; `null` removes a variable. Example: `{\"DATA_ROOT\": \"${workspaceFolder}\"}`."
+        },
+        "pydanticYaml.activatePixi": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "When the interpreter is inside `.pixi/envs/<name>`, run `pixi shell-hook --json` and give the worker the activated environment (`[activation.env]`, activation scripts, `CONDA_PREFIX`, ...), as `pixi run` would."
+        },
+        "pydanticYaml.pixiPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "Path to the `pixi` executable. Empty: look on `PATH`, then `~/.pixi/bin`."
+        },
+        "pydanticYaml.extraPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "Extra folders to put on `sys.path` (relative to the workspace folder). The workspace folder and its `src/` folder are always added."
+        },
+        "pydanticYaml.yamlLoader": {
+          "type": "string",
+          "default": "yaml:SafeLoader",
+          "scope": "resource",
+          "markdownDescription": "PyYAML loader class used to parse files, as `package.module:ClassName`. Set this to your own `SafeLoader` subclass if your configs use custom tags."
+        },
+        "pydanticYaml.validateOn": {
+          "type": "string",
+          "enum": [
+            "change",
+            "save"
+          ],
+          "default": "change",
+          "description": "Validate while typing (debounced) or only on save."
+        },
+        "pydanticYaml.debounceMs": {
+          "type": "number",
+          "default": 400,
+          "description": "Delay after the last keystroke before validating."
+        },
+        "pydanticYaml.restartOnPythonChange": {
+          "type": "boolean",
+          "default": true,
+          "description": "Restart the worker when a .py file, pixi.toml, pixi.lock or pyproject.toml in the workspace changes, so edited models, validators and environment variables take effect."
+        },
+        "pydanticYaml.timeoutMs": {
+          "type": "number",
+          "default": 60000,
+          "description": "Time allowed for the worker to start (first import of your package) and for each validation. On timeout the worker is restarted."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "python -I test/test_worker.py && python -I test/test_check.py && node test/client.test.js && node test/env.test.js && node test/extension.smoke.js",
+    "package": "vsce package --no-dependencies",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "^5.4.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/pydantic-yaml-validator"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/pydantic-yaml-validator/issues"
+  },
+  "homepage": "https://github.com/your-org/pydantic-yaml-validator#readme"
+}

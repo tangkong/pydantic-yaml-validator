@@ -1,0 +1,2 @@
+# pydantic-model: mypkg.studies:Study
+pattern: $DATA_ROOT/studies/jitter/jitter_pattern.yaml
