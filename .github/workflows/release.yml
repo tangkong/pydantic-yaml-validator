@@ -39,8 +39,8 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match package.json version $version (expected v$version)"
             exit 1
           fi
-          if [ "$publisher" = "your-publisher" ]; then
-            echo "::error::package.json publisher is still the placeholder 'your-publisher'"
+          if [ "$publisher" = "tangkong" ]; then
+            echo "::error::package.json publisher is still the placeholder 'tangkong'"
             exit 1
           fi
 
