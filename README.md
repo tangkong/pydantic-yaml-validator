@@ -43,7 +43,7 @@ How the declarations behave:
 
 ## VS Code extension
 
-**Install** from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=your-publisher.pydantic-yaml-validator) (search for "Pydantic YAML Validator" in the Extensions view), or run `code --install-extension your-publisher.pydantic-yaml-validator`. Each `.vsix` is also attached to this repo's [Releases](https://github.com/your-org/pydantic-yaml-validator/releases) for **Extensions › … › Install from VSIX…**.
+**Install** from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=tangkong.pydantic-yaml-validator) (search for "Pydantic YAML Validator" in the Extensions view), or run `code --install-extension tangkong.pydantic-yaml-validator`. Each `.vsix` is also attached to this repo's [Releases](https://github.com/tangkong/pydantic-yaml-validator/releases) for **Extensions › … › Install from VSIX…**.
 
 **Requirements:** `pydantic` and `PyYAML` installed in your project's environment, and a trusted workspace. The extension imports your code, so it is off in Restricted Mode.
 
