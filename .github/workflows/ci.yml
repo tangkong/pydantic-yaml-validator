@@ -39,6 +39,22 @@ jobs:
       - name: Extension wiring (fake vscode API)
         run: node test/extension.smoke.js
 
+  neovim:
+    name: Neovim plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: python -m pip install pydantic pyyaml
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+      - name: Plugin tests (headless Neovim)
+        run: test/nvim/run.sh "$(which python)"
+
   package:
     name: Package .vsix
     runs-on: ubuntu-latest
