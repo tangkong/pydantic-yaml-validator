@@ -10,3 +10,6 @@ python/pydantic_yaml_check.py
 .gitignore
 CONTRIBUTING.md
 *.vsix
+lua/**
+plugin/**
+doc/**
