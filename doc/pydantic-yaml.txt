@@ -1,0 +1,213 @@
+*pydantic-yaml.txt*  Validate YAML files against Pydantic models
+
+==============================================================================
+CONTENTS                                               *pydantic-yaml-contents*
+
+  1. Introduction ............................ |pydantic-yaml-intro|
+  2. Requirements ............................ |pydantic-yaml-requirements|
+  3. Declaring models ........................ |pydantic-yaml-models|
+  4. Setup ................................... |pydantic-yaml-setup|
+  5. Commands ................................ |pydantic-yaml-commands|
+  6. Features ................................ |pydantic-yaml-features|
+  7. Python and environment .................. |pydantic-yaml-python|
+  8. Trust ................................... |pydantic-yaml-trust|
+  9. Lua API ................................. |pydantic-yaml-api|
+
+==============================================================================
+1. INTRODUCTION                                           *pydantic-yaml-intro*
+
+pydantic-yaml validates YAML files by running your Pydantic models, so every
+`@field_validator`, `@model_validator`, discriminated union and
+`extra="forbid"` rule runs exactly as it does at runtime.
+
+It uses the same Python worker and the same model declarations as the VS Code
+extension and the `pydantic_yaml_check.py` command line tool in this
+repository. In Neovim it runs as an in-process language server named
+`pydantic_yaml`, so its results appear through the usual LSP features:
+|vim.diagnostic|, |vim.lsp.buf.hover()|, |vim.lsp.buf.definition()|,
+completion and semantic token highlighting. No separate server binary or
+extra Python package is needed.
+
+==============================================================================
+2. REQUIREMENTS                                    *pydantic-yaml-requirements*
+
+- Neovim 0.10 or newer.
+- `pydantic` and `PyYAML` installed in your project's Python environment.
+- The whole repository installed as the plugin: the plugin runs
+  `python/pydantic_yaml_worker.py` from it.
+
+Run |:checkhealth| `pydantic_yaml` to check these.
+
+==============================================================================
+3. DECLARING MODELS                                      *pydantic-yaml-models*
+
+A comment in the first 30 lines of a file wins over everything else: >yaml
+    # pydantic-model: mypkg.config:TrainConfig
+    run-name: baseline
+<
+Otherwise globs map files to models. They are read from
+`<root>/.vscode/settings.json` (comments and trailing commas allowed), the
+same file the VS Code extension and the CI checker read: >jsonc
+    {
+      "pydanticYaml.models": {
+        "mypkg.config:TrainConfig": ["configs/train/**/*.{yaml,yml}"],
+        "mypkg.studies:Study": "studies/**/*.yaml"
+      }
+    }
+<
+Globs are relative to the project root: `*` stays within one folder, `**`
+crosses folders, `{yaml,yml}` matches either. The first matching glob, in
+the order written, wins. YAML files with no comment and no matching glob are
+left alone.
+
+                                                           *pydantic-yaml-root*
+The project root of a file is the nearest folder above it that has
+`.vscode/settings.json` or `.git`, else the nearest one with `pixi.toml` or
+`pyproject.toml`, else the file's folder. The root and `<root>/src` are put on
+`sys.path`. Override it with the `root_dir` option.
+
+==============================================================================
+4. SETUP                                                  *pydantic-yaml-setup*
+
+The plugin works without calling setup(). To configure it: >lua
+    require("pydantic_yaml").setup({
+      -- Interpreter: a path, or function(root) returning a path or nil.
+      python = nil,
+      -- Ask before importing a project's Python code the first time.
+      require_trust = true,
+      -- Read pydanticYaml.* from <root>/.vscode/settings.json.
+      read_vscode_settings = true,
+      filetypes = { "yaml" },
+      root_dir = nil, -- function(path) returning the project root, or nil
+      -- Defaults for every project, with the names of the VS Code settings
+      -- (pydanticYaml.<name>). .vscode/settings.json overrides them per key.
+      settings = {
+        enable = true,
+        models = {},          -- see below
+        pythonPath = "",
+        env = {},             -- { NAME = "value" | vim.NIL (remove) }
+        activatePixi = true,
+        pixiPath = "",
+        extraPaths = {},
+        yamlLoader = "yaml:SafeLoader",
+        validateOn = "change", -- or "save"
+        debounceMs = 400,
+        restartOnPythonChange = true,
+        timeoutMs = 60000,
+        typeHighlighting = true,
+        completion = true,
+      },
+    })
+<
+`settings.models` in Lua is either a map, checked in sorted order of model
+name, or a list of pairs, checked in the order written: >lua
+    models = {
+      { "mypkg.config:TrainConfig", { "configs/train/**/*.yaml" } },
+      { "mypkg.studies:Study", "studies/**/*.yaml" },
+    }
+<
+With lazy.nvim: >lua
+    { "tangkong/pydantic-yaml-validator", ft = "yaml", opts = {} }
+<
+Set `vim.g.pydantic_yaml_autostart = false` to stop the plugin attaching to
+buffers by itself; call `require("pydantic_yaml").attach(bufnr)` instead.
+
+==============================================================================
+5. COMMANDS                                            *pydantic-yaml-commands*
+
+:PydanticYaml info                                          *:PydanticYaml*
+        Show the root, model, settings file, trust and interpreter for the
+        current buffer. This is also what `:PydanticYaml` alone does.
+:PydanticYaml validate
+        Validate the current buffer now.
+:PydanticYaml restart
+        Restart the workers, re-reading settings and re-importing models.
+:PydanticYaml log
+        Show the log: worker start-up, interpreter, environment variable
+        names set, and anything your code printed.
+:PydanticYaml trust
+:PydanticYaml untrust
+        Trust, or stop trusting, the current buffer's project root.
+
+==============================================================================
+6. FEATURES                                            *pydantic-yaml-features*
+
+Diagnostics ~
+Validation errors are reported through |vim.diagnostic| with source
+`pydantic` and the Pydantic error type as code. With `validateOn = "change"`
+the file is validated `debounceMs` after the last edit, and always on save.
+
+Hover and go-to-definition ~
+|vim.lsp.buf.hover()| (`K`) on a key shows the field's type, default,
+constraints and description; on the modeline it shows the model.
+|vim.lsp.buf.definition()| jumps to the field's declaration in Python.
+
+Completion ~
+In a file bound to a model, completion offers the model's fields as keys and
+a field's allowed values (`Literal`, `Enum`, `bool`) after `key: `. Items are
+LSP snippets, so they work with nvim-cmp, blink.cmp, or built-in completion
+(|vim.lsp.completion.enable()|, or |i_CTRL-X_CTRL-O| with 'omnifunc' set to
+|vim.lsp.omnifunc()|, which Neovim sets on attach).
+
+Type highlighting ~                               *pydantic-yaml-highlights*
+Each value is colored by the type its field declares, as semantic tokens.
+The groups link by default to:
+    `@lsp.type.pydanticString`    `@string`
+    `@lsp.type.pydanticInteger`   `@number`
+    `@lsp.type.pydanticFloat`     `@number.float`
+    `@lsp.type.pydanticBoolean`   `@boolean`
+    `@lsp.type.pydanticNull`      `@constant.builtin`
+    `@lsp.type.pydanticEnum`      `@lsp.type.enumMember`
+Override any of them with |nvim_set_hl()|, e.g. >lua
+    vim.api.nvim_set_hl(0, "@lsp.type.pydanticFloat", { fg = "#4ec9b0" })
+<
+Restarting on changes ~
+When a `.py` file, `pixi.toml`, `pixi.lock` or `pyproject.toml` inside a
+project is written from Neovim, its worker restarts so edited models take
+effect (unless `restartOnPythonChange` is false). Writing
+`.vscode/settings.json` re-reads the settings. For changes made outside
+Neovim, run `:PydanticYaml restart`.
+
+==============================================================================
+7. PYTHON AND ENVIRONMENT                                *pydantic-yaml-python*
+
+The interpreter, in order:
+  1. The `python` option of setup().
+  2. `pythonPath` (`${workspaceFolder}` and `${env:NAME}` are expanded).
+  3. An activated virtualenv (`$VIRTUAL_ENV`).
+  4. `<root>/.pixi/envs/default`, then `<root>/.venv`.
+  5. `python3` on PATH.
+
+The worker gets Neovim's environment, then:
+  1. pixi activation, if the interpreter is in `.pixi/envs/<name>/` and
+     `activatePixi` is true: `pixi shell-hook --json --frozen` for that
+     environment, as `pixi run` would.
+  2. The `env` setting. Values may use `${workspaceFolder}` and
+     `${env:NAME}`; null in JSON (`vim.NIL` in Lua) removes a variable.
+The log lists which variable names each layer set.
+
+==============================================================================
+8. TRUST                                                  *pydantic-yaml-trust*
+
+Validation imports the project's Python code and may run pixi activation
+scripts, so the first time a project needs a worker you are asked whether
+to trust its root. The answer "Trust this folder" is stored in
+`stdpath("state")/pydantic_yaml/trust.json`; "Not now" lasts for the
+session. Use |:PydanticYaml| `trust` / `untrust` to change it, or
+`require_trust = false` to turn the question off.
+
+==============================================================================
+9. LUA API                                                  *pydantic-yaml-api*
+
+require("pydantic_yaml").setup({opts})       Configure; see |pydantic-yaml-setup|.
+require("pydantic_yaml").attach({bufnr})     Attach to a buffer.
+require("pydantic_yaml").status({bufnr})     Short model name ("TrainConfig")
+                                             or "", for a statusline.
+require("pydantic_yaml").binding({bufnr})    { model, source } or nil.
+require("pydantic_yaml").validate()          As `:PydanticYaml validate`.
+require("pydantic_yaml").restart()           As `:PydanticYaml restart`.
+
+Statusline example: >lua
+    vim.o.statusline = "%f %{v:lua.require'pydantic_yaml'.status()} %=%l:%c"
+<
+ vim:tw=78:ts=8:ft=help:norl:

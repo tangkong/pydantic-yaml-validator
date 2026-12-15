@@ -2,14 +2,15 @@
 
 Validate YAML files against Pydantic models **by running the models themselves**. Every `@field_validator`, `@model_validator`, discriminated union and `extra="forbid"` rule runs exactly as it does at runtime. JSON Schema tools (such as the Red Hat YAML extension) only check structure and types, so they miss rules written in Python.
 
-This repository contains two tools that share one validation engine (`python/pydantic_yaml_worker.py`) and one way of declaring which model a file uses:
+This repository contains three tools that share one validation engine (`python/pydantic_yaml_worker.py`) and one way of declaring which model a file uses:
 
 - **VS Code extension**: red underlines on the offending key or value while you type.
+- **Neovim plugin**: the same diagnostics, hover, go-to-definition, completion and type highlighting through Neovim's built-in LSP client.
 - **Command line** (`python/pydantic_yaml_check.py`): the same check locally or in CI, with GitHub annotations via `--format github`.
 
 ## Declaring which model a file uses
 
-Both tools read the same declarations, so a repository configures this once.
+All three tools read the same declarations, so a repository configures this once.
 
 **A comment in the file** (first 30 lines). This wins over everything else:
 
@@ -119,6 +120,36 @@ Fields are found through nested models, `list` / `tuple` / `dict` items, `Option
 - Where there is nothing to suggest (unknown keys, `dict[str, ...]` keys, plain `str` values) VS Code's usual word suggestions still appear. Turn this off with `pydanticYaml.completion`.
 
 Commands: **Pydantic YAML: Validate Current File**, **Restart Validator (reload models)**, **Show Log**. The status bar shows the model the open file is checked against.
+
+## Neovim plugin
+
+**Requirements:** Neovim 0.10 or newer, and `pydantic` and `PyYAML` in your project's environment. Install the whole repository as the plugin, since the plugin runs `python/pydantic_yaml_worker.py` from it. With [lazy.nvim](https://github.com/folke/lazy.nvim):
+
+```lua
+{ "tangkong/pydantic-yaml-validator", ft = "yaml", opts = {} }
+```
+
+The plugin runs as an in-process language server named `pydantic_yaml`, so no extra server or Python package is needed. It attaches to YAML buffers and reports through the usual LSP features:
+
+- **Diagnostics** through `vim.diagnostic`, on change (debounced) or on save.
+- **Hover** (`K`) shows a field's type, default, constraints and description. **Go to definition** jumps to the field in your Python code.
+- **Completion** of field names and allowed values. Items are LSP snippets, so they work with nvim-cmp, blink.cmp or built-in completion.
+- **Type highlighting** as semantic tokens: `@lsp.type.pydanticString`, `…Integer`, `…Float`, `…Boolean`, `…Null` and `…Enum`, linked by default to `@string`, `@number`, `@number.float`, `@boolean`, `@constant.builtin` and `@lsp.type.enumMember`.
+
+It reads the same `# pydantic-model:` comments and `pydanticYaml.*` keys in `.vscode/settings.json`, and picks the interpreter, pixi activation and `pydanticYaml.env` the same way as the VS Code extension. The one difference is the interpreter order: an activated virtualenv (`$VIRTUAL_ENV`) takes the place of the interpreter selected in the Python extension. `setup()` is optional. Its `settings` table takes the same names as the VS Code settings and applies to every project, and `.vscode/settings.json` overrides it key by key:
+
+```lua
+require("pydantic_yaml").setup({
+  python = nil,          -- path, or function(root) -> path; overrides pythonPath
+  require_trust = true,  -- ask before importing a project's Python code the first time
+  settings = {
+    models = { { "mypkg.config:TrainConfig", { "configs/train/**/*.yaml" } } },
+    validateOn = "change",
+  },
+})
+```
+
+Validation imports and runs your project's code, so the plugin asks once per project root before starting a worker there. This takes the place of VS Code's Restricted Mode. Commands: `:PydanticYaml info | validate | restart | log | trust | untrust`. Run `:checkhealth pydantic_yaml` to check the setup. For all options, see `:help pydantic-yaml`.
 
 ## Command line
 
